@@ -15,6 +15,9 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Map;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -64,7 +67,7 @@ public class SessionService {
     return studentRepository.findAllByOrderByIdAsc();
   }
 
-  public List<TutoringSession> listSessions(String statusFilter) {
+  public List<TutoringSession> listSessions(String statusFilter, String studentId) {
     SessionStatus status = null;
     if (statusFilter != null && !statusFilter.isEmpty()) {
       try {
@@ -74,12 +77,37 @@ public class SessionService {
       }
     }
 
-    List<TutoringSession> sessions = sessionRepository.findAllByOrderBySessionDateDescStartTimeDescIdDesc();
-    if (status != null) {
-      final SessionStatus targetStatus = status;
-      sessions = sessions.stream().filter(s -> s.getStatus() == targetStatus).toList();
+    if (studentId == null) return sessionRepository.search(status, null);
+    long id;
+    try {
+      if (!studentId.matches("[0-9]+")) throw new NumberFormatException();
+      id = Long.parseLong(studentId);
+      if (id < 1) throw new NumberFormatException();
+    } catch (NumberFormatException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "studentId phải là số nguyên dương");
     }
-    return sessions;
+    if (!studentRepository.existsById(id)) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy học viên");
+    }
+    return sessionRepository.search(status, id);
+  }
+
+  private TutoringSession findSession(Long id) {
+    return sessionRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy buổi học"));
+  }
+
+  private void require(boolean allowed, String reason) {
+    if (!allowed) throw new ApiException(HttpStatus.CONFLICT, reason);
+  }
+
+  @Transactional(isolation = Isolation.SERIALIZABLE)
+  public TutoringSession confirm(Long id) {
+    TutoringSession session = findSession(id);
+    require(session.getStatus() == SessionStatus.PENDING, "Buổi phải ở trạng thái chờ xác nhận");
+    require(!session.getSessionDate().isBefore(getToday()), "Đã qua ngày học");
+    session.setStatus(SessionStatus.CONFIRMED);
+    return session;
   }
 
   /** Hours of the student's sessions (not CANCELLED) in the Monday-Sunday week of the given date. */
@@ -94,6 +122,7 @@ public class SessionService {
         .sum();
   }
 
+  @Transactional(isolation = Isolation.SERIALIZABLE)
   public TutoringSession createSession(CreateSessionRequest request) {
     if (request == null || request.getTutorId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "tutorId is required");

@@ -7,7 +7,13 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TutoringSessionRepository extends JpaRepository<TutoringSession, Long> {
-  List<TutoringSession> findAllByOrderBySessionDateDescStartTimeDescIdDesc();
+  @org.springframework.data.jpa.repository.Query("""
+      select s from TutoringSession s
+      where (:status is null or s.status = :status)
+        and (:studentId is null or s.student.id = :studentId)
+      order by s.sessionDate desc, s.startTime asc, s.id asc
+      """)
+  List<TutoringSession> search(SessionStatus status, Long studentId);
 
   List<TutoringSession> findByTutorIdAndSessionDateAndStatusNot(Long tutorId, LocalDate sessionDate, SessionStatus status);
 

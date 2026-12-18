@@ -19,8 +19,14 @@ public class SessionController {
   }
 
   @GetMapping
-  public Map<String, List<TutoringSession>> listSessions(@RequestParam(required = false) String status) {
-    return Map.of("sessions", sessionService.listSessions(status));
+  public Map<String, List<TutoringSession>> listSessions(@RequestParam(required = false) String status,
+      @RequestParam(required = false) String studentId) {
+    return Map.of("sessions", sessionService.listSessions(status, studentId));
+  }
+
+  @PostMapping("/{id}/confirm")
+  public Map<String, TutoringSession> confirm(@PathVariable Long id) {
+    return Map.of("session", sessionService.confirm(id));
   }
 
   @PostMapping

@@ -18,9 +18,10 @@ export async function fetchStudents() {
   return parseResponse(await fetch("/api/students"));
 }
 
-export async function fetchSessions({ status = "" } = {}) {
+export async function fetchSessions({ status = "", studentId } = {}) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (studentId) params.set("studentId", studentId);
   const query = params.toString();
   return parseResponse(await fetch(`/api/sessions${query ? `?${query}` : ""}`));
 }
@@ -31,6 +32,18 @@ export async function createSession(payload) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    })
+    }),
   );
+}
+
+export async function sessionRequest(path, payload) {
+  const options =
+    payload === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        };
+  return parseResponse(await fetch("/api/sessions/" + path, options));
 }

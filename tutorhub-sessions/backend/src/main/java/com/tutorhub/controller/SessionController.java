@@ -55,4 +55,15 @@ public class SessionController {
   public Map<String, Object> extend(@PathVariable Long id, @RequestBody JsonNode body) {
     return sessionService.extend(id, integer(body, "extraHours", 0));
   }
+
+  @PostMapping("/{id}/complete")
+  public Map<String, Object> complete(@PathVariable Long id, @RequestBody(required = false) JsonNode body) {
+    return sessionService.complete(id, integer(body, "pointsUsed", 0), integer(body, "actualHours", null));
+  }
+
+  @GetMapping("/report")
+  public Map<String, Long> report(@RequestParam(required = false) String from,
+                                  @RequestParam(required = false) String to) {
+    return sessionService.report(from, to);
+  }
 }

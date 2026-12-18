@@ -216,4 +216,49 @@ public class SessionService {
     session.setExtensionFee(Math.addExact(session.getExtensionFee(), fee));
     return Map.of("session", session, "fee", fee, "history", extensions.findBySessionIdOrderById(id));
   }
+
+  @Transactional(isolation = Isolation.SERIALIZABLE)
+  public Map<String, Object> complete(Long id, int pointsUsed, Integer actualHours) {
+    if (pointsUsed < 0) throw new ApiException(HttpStatus.BAD_REQUEST, "Điểm dùng không được âm");
+    TutoringSession session = findSession(id);
+    require(session.getStatus() == SessionStatus.CONFIRMED, "Chỉ hoàn thành buổi đã xác nhận");
+    require(!session.getSessionDate().isAfter(getToday()), "Chưa đến ngày học");
+    int taught = actualHours == null ? session.getHours() : actualHours;
+    if (taught < 1 || taught > session.getHours()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Số giờ thực dạy ngoài lịch");
+    }
+
+    Student student = session.getStudent();
+    long total = ((long) session.getPrice() + session.getExtensionFee()) * taught / session.getHours();
+    require(pointsUsed <= total * 3 / 10000, "Vượt trần 30%");
+    require(pointsUsed <= student.getPoints(), "Học viên không đủ điểm");
+    int paid = Math.toIntExact(total - pointsUsed * 1000L);
+    int earned = paid / 10000;
+    session.setActualHours(taught);
+    session.setPointsUsed(pointsUsed);
+    session.setPaidAmount(paid);
+    session.setPointsEarned(earned);
+    session.setCompletedDate(getToday());
+    session.setStatus(SessionStatus.COMPLETED);
+    student.setPoints(student.getPoints() - pointsUsed + earned);
+    return Map.of("session", session, "studentPoints", student.getPoints());
+  }
+
+  public Map<String, Long> report(String from, String to) {
+    LocalDate start = parseStrictDate(from, "from");
+    LocalDate end = parseStrictDate(to, "to");
+    if (start.isAfter(end)) throw new ApiException(HttpStatus.BAD_REQUEST, "Khoảng ngày bị đảo");
+    long completed = 0, cancelled = 0, revenue = 0;
+    for (TutoringSession session : sessionRepository.findBySessionDateBetween(start, end)) {
+      if (session.getStatus() == SessionStatus.COMPLETED) {
+        completed++;
+        revenue += session.getPaidAmount();
+      } else if (session.getStatus() == SessionStatus.CANCELLED) {
+        cancelled++;
+      }
+    }
+    long count = completed + cancelled;
+    long rate = count == 0 ? 0 : (cancelled * 100 + count / 2) / count;
+    return Map.of("completed", completed, "cancelled", cancelled, "cancellationRate", rate, "revenue", revenue);
+  }
 }

@@ -100,4 +100,9 @@ public class TutoringSession {
 
   public LocalDate getCompletedDate() { return completedDate; }
   public void setCompletedDate(LocalDate completedDate) { this.completedDate = completedDate; }
+
+  private Integer actualHours;
+
+  public Integer getActualHours() { return actualHours; }
+  public void setActualHours(Integer actualHours) { this.actualHours = actualHours; }
 }

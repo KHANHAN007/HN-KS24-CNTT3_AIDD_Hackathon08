@@ -4,6 +4,8 @@ import com.tutorhub.dto.CreateSessionRequest;
 import com.tutorhub.model.TutoringSession;
 import com.tutorhub.service.SessionService;
 import java.util.List;
+import com.tutorhub.exception.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,5 +35,24 @@ public class SessionController {
   public ResponseEntity<Map<String, TutoringSession>> createSession(@RequestBody CreateSessionRequest request) {
     TutoringSession created = sessionService.createSession(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("session", created));
+  }
+
+  @GetMapping("/{id}")
+  public Map<String, Object> detail(@PathVariable Long id) {
+    return sessionService.detail(id);
+  }
+
+  private Integer integer(JsonNode body, String key, Integer fallback) {
+    if (body == null || (body.isObject() && !body.has(key))) return fallback;
+    JsonNode value = body.get(key);
+    if (value == null || !value.isIntegralNumber() || !value.canConvertToInt()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, key + " phải là số nguyên");
+    }
+    return value.intValue();
+  }
+
+  @PostMapping("/{id}/extend")
+  public Map<String, Object> extend(@PathVariable Long id, @RequestBody JsonNode body) {
+    return sessionService.extend(id, integer(body, "extraHours", 0));
   }
 }

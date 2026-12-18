@@ -16,6 +16,8 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
+import com.tutorhub.model.Extension;
+import com.tutorhub.repository.ExtensionRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,15 +34,18 @@ public class SessionService {
   private final TutorRepository tutorRepository;
   private final StudentRepository studentRepository;
   private final String configuredToday;
+  private final ExtensionRepository extensions;
 
   public SessionService(
       TutoringSessionRepository sessionRepository,
       TutorRepository tutorRepository,
       StudentRepository studentRepository,
+      ExtensionRepository extensions,
       @Value("${tutorhub.today:2026-12-23}") String configuredToday) {
     this.sessionRepository = sessionRepository;
     this.tutorRepository = tutorRepository;
     this.studentRepository = studentRepository;
+    this.extensions = extensions;
     this.configuredToday = configuredToday;
   }
 
@@ -176,5 +181,39 @@ public class SessionService {
     session.setPrice(hours * tutor.getHourlyRate());
     session.setStatus(SessionStatus.PENDING);
     return sessionRepository.save(session);
+  }
+
+  public Map<String, Object> detail(Long id) {
+    return Map.of("session", findSession(id), "history", extensions.findBySessionIdOrderById(id));
+  }
+
+  @Transactional(isolation = Isolation.SERIALIZABLE)
+  public Map<String, Object> extend(Long id, int extraHours) {
+    if (extraHours < 1 || extraHours > 2) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ được thêm 1 hoặc 2 giờ");
+    }
+    TutoringSession session = findSession(id);
+    require(session.getStatus() == SessionStatus.PENDING || session.getStatus() == SessionStatus.CONFIRMED,
+        "Buổi đã kết thúc hoặc bị hủy");
+    require(!session.getSessionDate().isBefore(getToday()), "Đã qua ngày học");
+    require(session.getExtensionCount() < 2, "Đã thêm giờ hai lần");
+    int start = session.getEndTime().getHour();
+    require(start + extraHours <= CLOSING_TIME.getHour(), "Vượt giờ đóng cửa 21:00");
+    Student student = session.getStudent();
+    int otherHours = bookedHoursInWeek(student.getId(), session.getSessionDate(), id);
+    require(otherHours + session.getHours() + extraHours <= student.getWeeklyHourLimit(),
+        "Vượt hạn mức giờ trong tuần");
+
+    long rate = session.getTutor().getHourlyRate();
+    long amount = 0;
+    for (int hour = start; hour < start + extraHours; hour++) {
+      amount += hour < 18 ? rate : rate * 3 / 2;
+    }
+    int fee = Math.toIntExact(amount);
+    extensions.save(new Extension(session, extraHours, fee, getToday()));
+    session.setHours(session.getHours() + extraHours);
+    session.setExtensionCount(session.getExtensionCount() + 1);
+    session.setExtensionFee(Math.addExact(session.getExtensionFee(), fee));
+    return Map.of("session", session, "fee", fee, "history", extensions.findBySessionIdOrderById(id));
   }
 }

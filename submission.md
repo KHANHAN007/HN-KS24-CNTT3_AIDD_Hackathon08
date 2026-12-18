@@ -16,7 +16,7 @@
 
 Chạy theo [README](README.md) với init.sql gốc trên MySQL thử nghiệm. Tại thư mục gốc chạy `node tests/check.mjs`. Dưới đây là 54 yêu cầu đầu tiên theo thứ tự chạy, tiếp theo là 11 yêu cầu bổ sung. Mỗi dòng ghi phương thức, đường dẫn, JSON nếu có, mã HTTP và phản hồi đã lược bớt thông tin gia sư, học viên. Danh sách chỉ in ID theo thứ tự API.
 
-## 2. Bằng chứng chạy thật – mục 4.1 (Thứ tự danh sách, lọc theo học viên, xác nhận buổi)
+## 2. Bằng chứng chạy – mục 4.1 (Thứ tự danh sách, lọc theo học viên, xác nhận buổi)
 
 Ngày 23/12 có #1 và #3 lúc 09:00 trước #2 lúc 18:00. Khi lọc PENDING còn #3 trước #2.
 
@@ -37,7 +37,7 @@ POST /api/sessions/9/confirm {} → 409 {"error":"Buổi phải ở trạng thá
 POST /api/sessions/999/confirm {} → 404 {"error":"Không tìm thấy buổi học"}
 ~~~
 
-## 3. Bằng chứng chạy thật – mục 4.2 (Thêm giờ và lịch sử)
+## 3. Bằng chứng chạy – mục 4.2 (Thêm giờ và lịch sử)
 
 Buổi #4 thêm 2 giờ trước 18h. Buổi #8 thêm từ 17h đến 19h rồi đến 21h. Lúc này học viên 4 đã đủ 10 giờ trong tuần nên lần tiếp theo trên #4 bị từ chối.
 
@@ -62,7 +62,7 @@ POST /api/sessions/6/extend {"extraHours":1} → 200 {"fee":330000,"session":{"i
 GET /api/sessions/8  → 200 {"session":{"id":8,"sessionDate":"2026-12-27","startTime":"15:00","hours":6,"price":360000,"status":"CONFIRMED","extensionCount":2,"extensionFee":990000,"pointsUsed":0,"paidAmount":0,"pointsEarned":0,"completedDate":null,"actualHours":null,"endTime":"21:00"},"history":[{"id":2,"sessionId":8,"oldEndTime":"17:00","newEndTime":"19:00","extraHours":2,"fee":450000,"createdDate":"2026-12-23"},{"id":3,"sessionId":8,"oldEndTime":"19:00","newEndTime":"21:00","extraHours":2,"fee":540000,"createdDate":"2026-12-23"}]}
 ~~~
 
-## 4. Bằng chứng chạy thật – mục 4.3 (Hoàn thành buổi, điểm thưởng và báo cáo)
+## 4. Bằng chứng chạy – mục 4.3 (Hoàn thành buổi, điểm thưởng và báo cáo)
 
 Buổi #1 dùng đúng trần sau khi giảm còn 1 giờ. Buổi #3 không dùng điểm. Báo cáo ngày 22/12 vẫn ghi nhận #10 dù hoàn thành ngày 23/12.
 
